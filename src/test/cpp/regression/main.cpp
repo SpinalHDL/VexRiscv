@@ -657,9 +657,16 @@ public:
 //		    printf("MIAOU %x %x\n", pc, value);
 //		}
 		switch(csr){
-		case MSTATUS: status.raw = value & 0x7FFFFFFF; break;
-		case MIP: ipSoft = value; break;
-		case MIE: ie.raw = value; break;
+		case MSTATUS: {
+			uint32_t mpp = (value >> 11) & 3;
+#ifdef SUPERVISOR
+			if(mpp == 2) mpp = status.mpp; // With S-mode the CPU keeps MPP when 2 is written
+#endif
+			status.raw = value & (0x000E01AA | STATUS_FS_MASK); // MXR SUM MPRV SPP MPIE SPIE MIE SIE
+			status.mpp = mpp;
+		} break;
+		case MIP: ipSoft = value & 0x22A; break; // SEIP STIP MSIP SSIP
+		case MIE: ie.raw = value & 0xAAA; break;
 		case MTVEC: mtvec.raw = value & 0xFFFFFFFC; break;
 		case MCAUSE: mcause.raw = value; break;
 		case MBADADDR: mbadaddr = value; break;
@@ -669,11 +676,11 @@ public:
 		case MEDELEG: medeleg = value & (~0x8); break;
 		case MIDELEG: mideleg = value; break;
 
-		case SSTATUS: maskedWrite(status.raw, value, 0xC0133 | STATUS_FS_MASK);  break;
-		case SIP: maskedWrite(ipSoft, value,0x333); break;
-		case SIE: maskedWrite(ie.raw, value,0x333); break;
+		case SSTATUS: maskedWrite(status.raw, value, 0xC0122 | STATUS_FS_MASK);  break;
+		case SIP: maskedWrite(ipSoft, value,0x222); break;
+		case SIE: maskedWrite(ie.raw, value,0x222); break;
 		case STVEC: stvec.raw = value & 0xFFFFFFFC; break;
-		case SCAUSE: scause.raw = value; break;
+		case SCAUSE: scause.raw = value & 0x8000000F; break;
 		case STVAL: sbadaddr = value; break;
 		case SEPC: sepc = value; break;
 		case SSCRATCH: sscratch = value; break;
