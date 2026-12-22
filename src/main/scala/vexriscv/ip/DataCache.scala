@@ -1048,7 +1048,10 @@ class DataCache(val p : DataCacheConfig, mmuParameter : MemoryTranslatorBusParam
     when(bypassCache){
       io.cpu.writeBack.data := ioMemRspMuxed
       def isLast = if(pending != null) pending.last else True
-      if(catchAccessError) io.cpu.writeBack.accessError := !request.wr && isLast && io.mem.rsp.valid && io.mem.rsp.error
+      // Bypassed accesses must enforce translator permissions like cached ones,
+      // otherwise a PMP-denied MMIO store is issued on the bus without faulting.
+      if(catchAccessError) io.cpu.writeBack.accessError := (loadStoreFault && !mmuRsp.isPaging) ||
+          (!request.wr && isLast && io.mem.rsp.valid && io.mem.rsp.error)
     } otherwise {
       io.cpu.writeBack.data := dataMux
       if(catchAccessError) io.cpu.writeBack.accessError := (waysHits & B(tagsReadRsp.map(_.error))) =/= 0 || (loadStoreFault && !mmuRsp.isPaging)
